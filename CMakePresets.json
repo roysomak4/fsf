@@ -1,0 +1,57 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "release-arm64",
+      "inherits": "base",
+      "displayName": "fsf-linux-arm64",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-arm64.cmake"
+    },
+    {
+      "name": "release-amd64-v3",
+      "inherits": "base",
+      "displayName": "fsf-linux-amd64-v3 (x86-64 with AVX2)",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-amd64.cmake",
+      "cacheVariables": { "FSF_X86_LEVEL": "v3" }
+    },
+    {
+      "name": "release-amd64-v2",
+      "inherits": "base",
+      "displayName": "fsf-linux-amd64-v2 (x86-64 without AVX2)",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-amd64.cmake",
+      "cacheVariables": { "FSF_X86_LEVEL": "v2" }
+    },
+    {
+      "name": "debug-arm64",
+      "inherits": "base",
+      "displayName": "arm64 debug build with ASan/UBSan (dynamic)",
+      "toolchainFile": "${sourceDir}/cmake/toolchains/linux-arm64.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "FSF_STATIC": "OFF", "FSF_SANITIZE": "ON" }
+    },
+    {
+      "name": "dist",
+      "inherits": "base",
+      "displayName": "All three release binaries into dist/",
+      "cacheVariables": { "FSF_DIST": "ON" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "release-arm64",    "configurePreset": "release-arm64",    "jobs": 8 },
+    { "name": "release-amd64-v3", "configurePreset": "release-amd64-v3", "jobs": 8 },
+    { "name": "release-amd64-v2", "configurePreset": "release-amd64-v2", "jobs": 8 },
+    { "name": "debug-arm64",      "configurePreset": "debug-arm64",      "jobs": 8 },
+    { "name": "dist",             "configurePreset": "dist",             "jobs": 8 }
+  ],
+  "testPresets": [
+    { "name": "release-arm64", "configurePreset": "release-arm64", "output": { "outputOnFailure": true } },
+    { "name": "debug-arm64",   "configurePreset": "debug-arm64",   "output": { "outputOnFailure": true } }
+  ]
+}
