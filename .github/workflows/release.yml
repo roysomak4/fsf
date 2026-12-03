@@ -1,0 +1,239 @@
+# Builds a release from a tag and leaves it as a draft GitHub Release for review.
+#
+#   1. check:   the tag matches project(fsf VERSION ...) and its commit is on main (so it has
+#               already passed CI: the main ruleset requires it).
+#   2. dist:    scripts/build_dist.sh builds the three static binaries and SHA256SUMS.
+#   3. test:    each binary runs the end-to-end test on its own CPU (the exact files that ship).
+#   4. image:   docker/fsf.Dockerfile, built natively per architecture and pushed to ghcr.io:
+#               <version> (amd64 v3 + arm64) and <version>-v2 (amd64 without AVX2).
+#   5. release: a draft release with the binaries and notes from scripts/release_notes.sh.
+#
+# Review and edit the draft on GitHub, then publish it. Publishing runs release-latest.yml,
+# which moves the :latest and :latest-v2 image tags to the release. Nothing users see as
+# "latest" changes before that.
+#
+# Start: push the tag (git push origin v1.2.3). To re-run for a tag that is already pushed, use
+# "Run workflow" with the tag; a draft for it is updated, a published release is left alone.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release (e.g. v1.0.0). It must already be pushed.
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      sha: ${{ steps.v.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - id: v
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::tag $TAG is not vX.Y.Z or vX.Y.Z-suffix"; exit 1; }
+          version="${TAG#v}"
+          cmake_version="$(sed -nE 's/^project\(fsf VERSION ([0-9.]+).*/\1/p' CMakeLists.txt)"
+          [ "${BASH_REMATCH[1]}" = "$cmake_version" ] || { echo "::error::tag $TAG but CMakeLists.txt has VERSION $cmake_version"; exit 1; }
+          # fsf --version prints git describe, which only sees annotated tags.
+          [ "$(git describe --exact-match HEAD)" = "$TAG" ] || { echo "::error::$TAG is not an annotated tag on this commit"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG is not on main: fast-forward main to it first"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$([ -n "${BASH_REMATCH[2]}" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "$TAG: version $version, commit $(git rev-parse --short HEAD)"
+
+  dist:
+    needs: check
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - run: scripts/build_dist.sh
+      # Only the binaries and SHA256SUMS ship. The .debug files stay out: a rebuild of the tag
+      # gives byte-identical binaries, so their symbols can be made again when needed.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: |
+            dist/fsf-linux-amd64-v3
+            dist/fsf-linux-amd64-v2
+            dist/fsf-linux-arm64
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    needs: dist
+    name: test ${{ matrix.binary }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { binary: fsf-linux-amd64-v3, runner: ubuntu-24.04 }
+          - { binary: fsf-linux-amd64-v2, runner: ubuntu-24.04 }
+          - { binary: fsf-linux-arm64,    runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - run: |
+          set -euo pipefail
+          cd dist && sha256sum -c SHA256SUMS && cd ..
+          chmod +x "dist/${{ matrix.binary }}"
+          v="$("dist/${{ matrix.binary }}" --version)"; echo "$v"
+          grep -qF "($TAG)" <<<"$v" || { echo "::error::--version does not name $TAG"; exit 1; }
+          python3 tests/e2e/run_e2e.py --fsf "dist/${{ matrix.binary }}" --work "$RUNNER_TEMP/e2e"
+
+  image:
+    needs: check
+    name: image ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The first two are pushed by digest and joined into one multi-arch tag by image-merge.
+          - { name: amd64,    runner: ubuntu-24.04,     platform: linux/amd64, x86: v3, suffix: '' }
+          - { name: arm64,    runner: ubuntu-24.04-arm, platform: linux/arm64, x86: v3, suffix: '' }
+          - { name: amd64-v2, runner: ubuntu-24.04,     platform: linux/amd64, x86: v2, suffix: '-v2' }
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0   # .git is in the build context: git describe for fsf --version
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: docker/fsf.Dockerfile
+          platforms: ${{ matrix.platform }}
+          build-args: X86_LEVEL=${{ matrix.x86 }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.check.outputs.version }}${{ matrix.suffix }}
+            org.opencontainers.image.revision=${{ needs.check.outputs.sha }}
+            org.opencontainers.image.licenses=BSD-3-Clause
+          outputs: >-
+            ${{ matrix.suffix == ''
+                && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', env.IMAGE)
+                || format('type=image,name={0}:{1}{2},push=true', env.IMAGE, needs.check.outputs.version, matrix.suffix) }}
+      - name: Check the pushed image
+        run: |
+          set -euo pipefail
+          ref="$IMAGE@${{ steps.build.outputs.digest }}"
+          v="$(docker run --rm "$ref" fsf --version)"; echo "$v"
+          grep -qF "($TAG)" <<<"$v" || { echo "::error::--version does not name $TAG"; exit 1; }
+          docker run --rm "$ref" STAR --version
+      - name: Save the digest
+        if: matrix.suffix == ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          echo "${{ steps.build.outputs.digest }}" > "$RUNNER_TEMP/digests/${{ matrix.name }}"
+      - if: matrix.suffix == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.name }}
+          path: ${{ runner.temp }}/digests/${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 1
+
+  image-merge:
+    needs: [check, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: digest-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/digests
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          set -euo pipefail
+          version="${{ needs.check.outputs.version }}"
+          docker buildx imagetools create -t "$IMAGE:$version" \
+            --annotation "index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
+            --annotation "index:org.opencontainers.image.version=$version" \
+            $(sed "s#^#$IMAGE@#" "$RUNNER_TEMP"/digests/*)
+          docker buildx imagetools inspect "$IMAGE:$version"
+
+  release:
+    needs: [check, test, image-merge]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          scripts/release_notes.sh "$TAG" dist "$IMAGE" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+          pre=(); [ "${{ needs.check.outputs.prerelease }}" = true ] && pre=(--prerelease)
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
+            [ "$draft" = true ] || { echo "::error::$TAG is already published; not changing it"; exit 1; }
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag "${pre[@]}" \
+              --title "fsf ${{ needs.check.outputs.version }}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          echo "Draft: $(gh release view "$TAG" --json url --jq .url)" | tee -a "$GITHUB_STEP_SUMMARY"
