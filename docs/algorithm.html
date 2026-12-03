@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How fsf calls fusions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE technical explainer for bioinformaticians, plain and exact
+   IDEA an engineering datasheet for a pipeline: one route of stations, each with its numbers
+   PICTURE the pipeline drawn as a funnel: every step with its count on the Fusion RM sample
+   COLOUR night #0a0d18 ground (white by day), cobalt for kept, coral for removed
+   TYPE Space Grotesk 600 titles, Inter text, JetBrains Mono for code
+   LAYOUT title strip; funnel full width; then one band per step: text left, drawing right */
+:root{--bg:#0a0d18;--sf:#121829;--sf2:#182039;--ink:#e9ecf6;--mu:#9aa3bf;--ln:#263052;--ac:#7d95ff;--acs:#7d95ff33;--rm:#ff7c6b;--rms:#ff7c6b2e;--ok:#5fd0bd;color-scheme:dark}
+:root[data-theme=light]{--bg:#ffffff;--sf:#eef2ff;--sf2:#e2e8ff;--ink:#0b0e1a;--mu:#4f5770;--ln:#d4dbf2;--ac:#1240e0;--acs:#1240e022;--rm:#c93b2a;--rms:#c93b2a1f;--ok:#0d7d6c;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--ac)}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.2vw,34px);margin-bottom:14px}
+h3{font-size:20px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+code{background:var(--sf2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.alt{background:var(--sf)}
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+.bar{display:flex;align-items:center;gap:16px;padding:10px max(5vw,16px);max-width:1240px;margin:0 auto}
+.bar b{font-family:"Space Grotesk";font-size:18px}
+.home{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;border:1px solid var(--ln);border-radius:8px;text-decoration:none;color:var(--ink);font-size:14px;white-space:nowrap}
+.home:hover{background:var(--sf2)}
+.home:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}
+nav.scroll a{flex:none;text-decoration:none;color:var(--mu);font-size:14px;padding:8px 10px;border-radius:6px}
+nav.scroll a:hover,nav.scroll a.on{color:var(--ink);background:var(--sf2)}
+button{font:inherit;color:inherit}
+#theme{flex:none;min-width:44px;height:40px;border:1px solid var(--ln);background:var(--sf);border-radius:8px;cursor:pointer;font-size:14px;padding:0 12px}
+#theme:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.row:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.lede{font-size:18px;color:var(--mu);max-width:72ch;margin-top:14px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;margin-top:28px}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mu);margin:8px 0 0}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mu);margin-top:8px}
+svg.d{width:100%;height:auto;display:block;color:var(--ink)}
+svg.d text{font-family:Inter,sans-serif;font-size:13px;fill:currentColor}
+svg.d .m{fill:var(--mu)}
+svg.d .t{font-family:"JetBrains Mono",monospace;font-size:12px}
+.fun{margin-top:28px;border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(0,2.6fr) minmax(120px,1.2fr);gap:16px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--ln);text-decoration:none;color:inherit;cursor:pointer}
+.row:hover{background:var(--sf)}
+.row .nm{font-weight:600}
+.row .nm small{display:block;font-weight:400;color:var(--mu);font-size:13px;font-family:"JetBrains Mono",monospace}
+.row .ds{font-size:14px;color:var(--mu)}
+.meter{position:relative;height:22px;background:var(--sf);border-radius:4px;overflow:hidden}
+.meter i{position:absolute;inset:0 auto 0 0;background:var(--ac);border-radius:4px}
+.meter.cut i{background:var(--rm)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;font-weight:600}
+.num small{display:block;font-weight:400;color:var(--mu);font-size:13px}
+.phase{padding:14px 6px 4px;font-size:14px;color:var(--ac);font-weight:600}
+.step{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.step .fig{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:16px}
+.alt .step .fig{background:var(--bg)}
+.tag{display:inline-block;font-size:13px;color:var(--mu);margin-bottom:6px}
+.code{margin-top:16px;border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+.code h4{margin:0;padding:8px 12px;font-size:14px;background:var(--sf2);font-weight:600}
+.code ul{list-style:none;margin:0;padding:6px 0}
+.code li{padding:5px 12px;font-size:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
+.code li a{font-family:"JetBrains Mono",monospace;font-size:13px;text-decoration:none;overflow-wrap:anywhere}
+.code li a:hover{text-decoration:underline}
+.code li span{color:var(--mu)}
+.code .rep{padding:8px 12px;border-top:1px solid var(--ln);font-size:13px;color:var(--mu)}
+details{margin-top:12px;border:1px solid var(--ln);border-radius:10px;padding:0 14px}
+details summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:15px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:6px 0 14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--ln);vertical-align:top}
+th{font-weight:600;color:var(--mu)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+dfn{font-style:normal;border-bottom:1px dotted var(--mu);cursor:help}
+#tip{position:fixed;z-index:20;max-width:320px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;padding:10px 12px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .12s}
+#tip.on{opacity:1}
+#tip b{display:block;margin-bottom:2px}
+.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 32px}
+.gl div{padding:12px 0;border-bottom:1px solid var(--ln)}
+.gl dt{font-weight:600}
+.gl dd{margin:2px 0 0;color:var(--mu);font-size:15px}
+.gl div:target{background:var(--acs)}
+.play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:14px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:16px}
+.alt .play{background:var(--bg)}
+.play label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;margin:6px 0}
+.play input[type=range]{width:55%;accent-color:var(--ac);height:32px}
+.play input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac)}
+.play select{font-size:16px;padding:6px 8px;border-radius:6px;border:1px solid var(--ln);background:var(--bg);color:var(--ink)}
+.verdict{font-family:"Space Grotesk";font-size:28px;font-weight:600}
+.verdict.no{color:var(--rm)}.verdict.yes{color:var(--ok)}
+.out{font-size:15px;color:var(--mu)}
+.note{font-size:14px;color:var(--mu)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:14px 16px}
+footer{font-size:14px;color:var(--mu)}
+@media(max-width:860px){.hero,.step,.play{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){nav.scroll{display:none}.row{grid-template-columns:minmax(0,1fr) auto}.row .mt{grid-column:1/-1;order:3}.row .ds{display:none}.code li{grid-template-columns:minmax(0,1fr)}table{font-size:13px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="bar">
+  <a class="home" href="https://github.com/roysomak4/fsf#readme" title="Back to the fsf README on GitHub">← <b>fsf</b> README</a>
+  <nav class="scroll" id="nav">
+    <a href="#overview">Overview</a><a href="#concepts">Fusion reads</a><a href="#s-star">Align</a><a href="#s-map">Genes</a><a href="#s-predict">Candidates</a><a href="#s-filter">Filters</a><a href="#s-annot">Annotate</a><a href="#s-outputs">Outputs</a><a href="#s-fi">FusionInspector</a><a href="#code-map">Code map</a><a href="#glossary">Glossary</a>
+  </nav>
+  <button id="theme" type="button" aria-label="Switch to light mode">Light</button>
+</div></header>
+
+<main>
+<section class="band" id="overview"><div class="wrap">
+  <h1>How fsf finds gene fusions in RNA-seq reads</h1>
+  <p class="lede">fsf is a C++ rewrite of STAR-Fusion v1.15.1 and FusionInspector. STAR aligns the reads and reports every read that lands on two places in the genome. fsf then ties each piece to a gene, groups the reads by gene pair and breakpoint, and removes candidates that look like alignment noise, paralogs, normal-tissue fusions or library artifacts. What survives is the call list. The bars below show how many records reach each step on the Fusion RM sample (11.2 M read pairs, 50 known fusions). Click a step to read how it works and where it lives in the code.</p>
+  <div class="key"><span style="--c:var(--ac)">records kept (log scale)</span><span style="--c:var(--rm)">step that removes candidates</span></div>
+  <div class="fun" id="funnel" role="list"></div>
+  <p class="note" style="margin-top:12px">Counts from one run of <code>fsf run -J Chimeric.out.junction --keep-intermediates</code> with the GENCODE v44 CTAT library. Units change along the route: alignments, then reads, then fusion candidates. Diagrams on this page are schematic. Final result: 53 fusions, which include 46 of the sample's 51 known breakpoints, the same as STAR-Fusion v1.15.1.</p>
+</div></section>
+
+<section class="band alt" id="concepts"><div class="wrap">
+  <h2>What a fusion looks like in the reads</h2>
+  <div class="hero" style="margin-top:6px">
+    <div>
+      <p>A <dfn data-g="fusion">gene fusion</dfn> joins part of one gene to part of another, usually by a chromosome rearrangement. The cell transcribes the joined gene into one RNA. When that RNA is sequenced, two kinds of read pairs carry the evidence:</p>
+      <p><b>Junction reads</b> (<dfn data-g="junction">split reads</dfn>) cross the joint itself. One part of the read aligns to gene A and the rest to gene B. They pin down the exact <dfn data-g="breakpoint">breakpoint</dfn>.</p>
+      <p><b>Spanning fragments</b> (<dfn data-g="spanning">spanning pairs</dfn>) don't cross the joint, but one mate lies in gene A and the other in gene B. They support the fusion but don't locate the breakpoint.</p>
+      <p>STAR writes both kinds to <dfn data-g="chimjunc">Chimeric.out.junction</dfn>, one line per <dfn data-g="chimeric">chimeric alignment</dfn>. Everything fsf does starts from that file. The counts that matter later are <b>J</b> (junction reads) and <b>S</b> (spanning fragments) per fusion.</p>
+    </div>
+    <figure>
+      <svg class="d" viewBox="0 0 520 330" role="img" aria-label="Gene A on chromosome 2 and gene B on chromosome 7 join into one fusion transcript. A junction read crosses the joint; a spanning fragment has one mate in each gene.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <text x="10" y="22" class="m">chr2</text>
+        <line x1="50" y1="40" x2="240" y2="40" stroke="currentColor" stroke-opacity=".35"/>
+        <g fill="var(--ac)"><rect x="60" y="30" width="34" height="20" rx="3"/><rect x="112" y="30" width="30" height="20" rx="3"/><rect x="160" y="30" width="34" height="20" rx="3" opacity=".35"/><rect x="206" y="30" width="26" height="20" rx="3" opacity=".35"/></g>
+        <text x="60" y="72">gene A</text>
+        <text x="280" y="22" class="m">chr7</text>
+        <line x1="290" y1="40" x2="510" y2="40" stroke="currentColor" stroke-opacity=".35"/>
+        <g fill="var(--rm)"><rect x="300" y="30" width="28" height="20" rx="3" opacity=".35"/><rect x="346" y="30" width="34" height="20" rx="3" opacity=".35"/><rect x="398" y="30" width="34" height="20" rx="3"/><rect x="452" y="30" width="40" height="20" rx="3"/></g>
+        <text x="452" y="72">gene B</text>
+        <path d="M142 54 C 170 110, 200 120, 210 140" fill="none" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <path d="M398 54 C 370 110, 330 120, 318 140" fill="none" stroke="currentColor" stroke-opacity=".5" marker-end="url(#ar)"/>
+        <text x="10" y="134" class="m">fusion RNA</text>
+        <g fill="var(--ac)"><rect x="120" y="148" width="60" height="22" rx="3"/><rect x="180" y="148" width="54" height="22"/></g>
+        <g fill="var(--rm)"><rect x="234" y="148" width="60" height="22"/><rect x="294" y="148" width="70" height="22" rx="3"/></g>
+        <line x1="234" y1="140" x2="234" y2="300" stroke="currentColor" stroke-dasharray="4 4"/>
+        <text x="240" y="318">breakpoint</text>
+        <text x="10" y="206" class="m">junction read</text>
+        <rect x="196" y="196" width="38" height="10" fill="var(--ac)"/><rect x="234" y="196" width="40" height="10" fill="var(--rm)"/>
+        <rect x="140" y="196" width="40" height="10" fill="none" stroke="currentColor" stroke-opacity=".5"/>
+        <line x1="180" y1="201" x2="196" y2="201" stroke="currentColor" stroke-opacity=".5"/>
+        <text x="10" y="252" class="m">spanning fragment</text>
+        <rect x="140" y="242" width="40" height="10" fill="var(--ac)"/><rect x="290" y="242" width="40" height="10" fill="var(--rm)"/>
+        <line x1="180" y1="247" x2="290" y2="247" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/>
+        <text x="300" y="214" class="m">counts toward J</text>
+        <text x="340" y="262" class="m">counts toward S</text>
+      </svg>
+      <figcaption>A fusion transcript and its two kinds of evidence. Exons 1–2 of gene A joined to exons 3–4 of gene B.</figcaption>
+    </figure>
+  </div>
+</div></section>
+
+<section class="band" id="s-prep"><div class="wrap step">
+  <div>
+    <span class="tag">Once per genome library</span>
+    <h2>Preparing the library: <code>fsf prep-lib</code></h2>
+    <p>fsf uses the same <dfn data-g="ctat">CTAT genome library</dfn> as STAR-Fusion: the genome, its STAR index, the GENCODE annotation, and gene-pair databases (which genes are <dfn data-g="paralog">similar in sequence</dfn>, which fusions are known in cancer or in normal tissue). The Perl reads those databases through Berkeley DB and Perl modules. fsf converts them once into flat, sorted tables that each run <dfn data-g="mmap">memory-maps</dfn>, so a lookup touches one or two disk pages.</p>
+    <p>prep-lib also translates the library's <code>AnnotFilterRule.pm</code>, which is Perl code, into <code>annot_filter_rule.conf</code>. It takes about a minute, writes 3 GB and needs 5 GB of RAM.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <div class="scroll"><table>
+        <thead><tr><th>fsf table</th><th>Built from</th><th>Used by</th></tr></thead>
+        <tbody>
+          <tr><td><code>blast_pairs.fsf</code></td><td>blast_pairs.dat.gz</td><td>multimap, BLAST filter, annotate</td></tr>
+          <tr><td><code>align_coords.fsf</code></td><td>trans.blast.align_coords</td><td>multimap</td></tr>
+          <tr><td><code>fusion_annot.fsf</code></td><td>fusion_annot_lib.gz</td><td>annotate</td></tr>
+          <tr><td><code>prot_info.fsf</code>, <code>pfam_domains.fsf</code></td><td>.dbm files</td><td>coding effect</td></tr>
+          <tr><td><code>fi_gene_gtf.fsf</code></td><td>ref_annot.gtf</td><td>FusionInspector contigs</td></tr>
+          <tr><td><code>annot_filter_rule.conf</code></td><td>AnnotFilterRule.pm</td><td>filter, annotation and RT filters</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/prep_lib.cpp#L445">prep_lib.cpp · cmd_prep_lib</a><span>builds every table in parallel</span></li>
+      <li><a data-src="src/core/pair_table.hpp#L1">core/pair_table.hpp</a><span>file layout and lookup of a gene-pair table</span></li>
+      <li><a data-src="src/core/annot_rule.cpp#L268">annot_rule.cpp · annot_rule_from_perl</a><span>recognizes the .pm and writes the .conf</span></li>
+      <li><a data-src="src/core/bdb_reader.cpp#L1">core/bdb_reader.cpp</a><span>reads Berkeley DB files without the library</span></li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="s-star"><div class="wrap step">
+  <div>
+    <span class="tag">Step 1 · Align</span>
+    <h2>STAR finds reads that land in two places</h2>
+    <p>STAR is the only outside program fsf runs. <code>fsf run</code> builds the same STAR command line as STAR-Fusion, with chimeric detection on (<code>--chimSegmentMin 12</code>, <code>--chimJunctionOverhangMin 8</code>, <code>--alignIntronMax 100000</code>). Any read STAR can't explain as one linear, spliced alignment, but can explain as two pieces, goes into <code>Chimeric.out.junction</code> with both pieces' coordinates and <dfn data-g="cigar">CIGAR strings</dfn>.</p>
+    <p>The file ends with a <code># Nreads</code> line: the sample's total fragment count, used later for <dfn data-g="ffpm">FFPM</dfn>. Given <code>-J</code>, fsf skips STAR and starts here.</p>
+    <p>On the Fusion RM sample: <b>11,157,141</b> fragments in, <b>5,023,366</b> chimeric alignments out (4,931,744 junction alignments, 91,622 spanning).</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 190" role="img" aria-label="One read aligns in two segments, one on chr2 and one on chr7; STAR writes both coordinates to one line.">
+        <text x="0" y="18" class="m">read (150 bases)</text>
+        <rect x="120" y="8" width="150" height="14" fill="var(--ac)"/><rect x="270" y="8" width="150" height="14" fill="var(--rm)"/>
+        <line x1="195" y1="26" x2="110" y2="66" stroke="currentColor" stroke-opacity=".5"/>
+        <line x1="345" y1="26" x2="360" y2="66" stroke="currentColor" stroke-opacity=".5"/>
+        <line x1="10" y1="76" x2="210" y2="76" stroke="currentColor" stroke-opacity=".35"/><text x="10" y="100" class="m">chr2</text>
+        <rect x="60" y="70" width="100" height="12" fill="var(--ac)"/>
+        <line x1="240" y1="76" x2="430" y2="76" stroke="currentColor" stroke-opacity=".35"/><text x="398" y="100" class="m">chr7</text>
+        <rect x="300" y="70" width="100" height="12" fill="var(--rm)"/>
+        <rect x="0" y="124" width="440" height="58" rx="6" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+        <text x="12" y="146" class="t">chr2  42522656  +  chr7  140794467  -  …</text>
+        <text x="12" y="168" class="t">junction_type  read_name  CIGARs  (21 columns)</text>
+      </svg>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/run.cpp#L275">run.cpp · star_command</a><span>STAR's options, as STAR-Fusion sets them</span></li>
+      <li><a data-src="src/stages/run.cpp#L324">run.cpp · cmd_run</a><span>the driver: checkpoints, steps, in-memory hand-off</span></li>
+      <li><a data-src="src/core/junction.hpp#L19">core/junction.hpp · parse_nreads_trailer</a><span>header check and the <code># Nreads</code> line</span></li>
+    </ul><div class="rep">STAR runs as its own static program. The Docker image ships a STAR 2.7.11b fork that is 26% faster with the same alignments.</div></div>
+  </div>
+</div></section>
+
+<section class="band" id="s-map"><div class="wrap step">
+  <div>
+    <span class="tag">Step 2 · Genes</span>
+    <h2>Each piece is matched to the nearest exon boundary</h2>
+    <p>For each chimeric alignment, <code>map</code> splits both pieces into aligned blocks (from the CIGAR) and asks an <dfn data-g="itree">interval index</dfn> of all annotated exons which ones each block overlaps. For every hit it measures <b>delta</b>: the distance from the breakpoint to the exon's boundary on the joint's side. A real fusion of spliced RNA usually breaks exactly at an exon boundary, so delta 0 is the best evidence.</p>
+    <p>It keeps the best hit (lowest delta) per gene and records the <dfn data-g="anchor">anchor length</dfn>, the number of read bases on each side of the joint.</p>
+    <p>Fusion RM sample: <b>2,084,144</b> of 5,023,366 alignments have a gene on both sides.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 170" role="img" aria-label="An aligned block ends 4 bases before the end of exon 3 of gene X, so delta is 4; the overlapping gene Y has delta 38. Gene X is the better hit.">
+        <line x1="10" y1="60" x2="430" y2="60" stroke="currentColor" stroke-opacity=".35"/>
+        <g fill="var(--ac)"><rect x="30" y="50" width="60" height="20" rx="3"/><rect x="130" y="50" width="56" height="20" rx="3"/><rect x="230" y="50" width="70" height="20" rx="3"/></g>
+        <text x="30" y="40" class="m">gene X exons</text>
+        <rect x="262" y="96" width="104" height="16" rx="3" fill="var(--rm)" opacity=".55"/>
+        <text x="300" y="128" class="m">gene Y exon</text>
+        <rect x="180" y="14" width="116" height="12" fill="currentColor" opacity=".8"/>
+        <text x="180" y="10" class="m" style="font-size:12px">aligned block</text>
+        <line x1="296" y1="8" x2="296" y2="150" stroke="currentColor" stroke-dasharray="3 3"/>
+        <text x="303" y="150">breakpoint</text>
+        <line x1="296" y1="84" x2="300" y2="84" stroke="var(--ac)" stroke-width="3"/>
+        <text x="306" y="88">delta 4 (gene X)</text>
+        <text x="372" y="108">delta 70</text>
+      </svg>
+      <figcaption>Best hit per gene: lowest delta, ties by gene id.</figcaption>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/map.cpp#L268">map.cpp · run_map</a><span>splits the file into byte ranges, one per thread</span></li>
+      <li><a data-src="src/stages/map.cpp#L118">map.cpp · Mapper::find_hits</a><span>exon overlaps, delta, best hit per gene</span></li>
+      <li><a data-src="src/core/exon_index.hpp#L25">core/exon_index.hpp · ChrExons</a><span>implicit interval tree with Perl's fetch order</span></li>
+      <li><a data-src="src/core/cigar.hpp#L22">core/cigar.hpp · parse_chimeric_cigar</a><span>CIGAR to aligned blocks</span></li>
+    </ul><div class="rep">Replaces <code>STAR-Fusion.map_chimeric_reads_to_genes</code> · 142 s → 1.9 s</div></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="s-multimap"><div class="wrap step">
+  <div>
+    <span class="tag">Step 3 · Genes</span>
+    <h2>Reads with ambiguous or self-similar alignments are dropped</h2>
+    <p>A read can have several chimeric alignments (a <dfn data-g="multimap">multimapping read</dfn>). <code>multimap</code> looks at all alignments of one read together and rejects the read if any of these hold:</p>
+    <table><tbody>
+      <tr><td>1</td><td>No more than 50% of its alignments have a gene on both sides (<code>-M</code>).</td></tr>
+      <tr><td>2</td><td>An alignment pairs a gene with itself, two genes whose spans overlap by more than half, or lies in a region the two genes share by sequence (<code>align_coords</code>).</td></tr>
+      <tr><td>3</td><td>The genes on its left side (or right side) across alignments are under 50% <dfn data-g="paralog">homologous</dfn> to each other: the read can't tell which gene it came from.</td></tr>
+    </tbody></table>
+    <p>Fusion RM sample: <b>1,551,197</b> reads (1,598,574 alignments) pass; <b>1,146,093</b> reads fail.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 180" role="img" aria-label="A read with three alignments: two pair gene A or its paralog A2 with gene B, one has no gene on the right. Two of three is 67 percent, above 50; A and A2 are homologous, so the read passes.">
+        <text x="0" y="16" class="m">one read, three alignments</text>
+        <g class="t"><text x="0" y="48">aln 1</text><text x="0" y="88">aln 2</text><text x="0" y="128">aln 3</text></g>
+        <rect x="60" y="38" width="90" height="14" fill="var(--ac)"/><text x="66" y="49" style="font-size:11px;fill:var(--bg)">gene A</text>
+        <rect x="150" y="38" width="90" height="14" fill="var(--rm)"/><text x="156" y="49" style="font-size:11px;fill:var(--bg)">gene B</text>
+        <rect x="60" y="78" width="90" height="14" fill="var(--ac)" opacity=".7"/><text x="66" y="89" style="font-size:11px;fill:var(--bg)">gene A2</text>
+        <rect x="150" y="78" width="90" height="14" fill="var(--rm)"/><text x="156" y="89" style="font-size:11px;fill:var(--bg)">gene B</text>
+        <rect x="60" y="118" width="90" height="14" fill="var(--ac)"/><text x="66" y="129" style="font-size:11px;fill:var(--bg)">gene A</text>
+        <rect x="150" y="118" width="90" height="14" fill="none" stroke="currentColor" stroke-dasharray="3 3"/><text x="160" y="129" class="m" style="font-size:11px">no gene</text>
+        <text x="260" y="49">both sides ✓</text><text x="260" y="89">both sides ✓</text><text x="260" y="129">one side ✗</text>
+        <text x="0" y="166">2 of 3 = 67% &gt; 50%, and A ~ A2 are paralogs → passes</text>
+      </svg>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/multimap.cpp#L394">multimap.cpp · run_multimap</a><span>threads over byte ranges cut at read-name changes</span></li>
+      <li><a data-src="src/stages/multimap.cpp#L99">multimap.cpp · MultimapFilter</a><span>examine_reads(): the three checks in order</span></li>
+      <li><a data-src="src/stages/multimap.cpp#L196">multimap.cpp · congruence</a><span>share of gene pairs that are BLAST pairs or overlap</span></li>
+      <li><a data-src="src/core/gene_spans.hpp#L1">core/gene_spans.hpp</a><span>gene spans and overlap percentages</span></li>
+    </ul><div class="rep">Replaces <code>STAR-Fusion.handle_multimapping_reads</code> (one thread in Perl) · 53 s → 2.0 s</div></div>
+  </div>
+</div></section>
+
+<section class="band" id="s-predict"><div class="wrap step">
+  <div>
+    <span class="tag">Step 4 · Candidates</span>
+    <h2>Reads are grouped into gene pairs and breakpoints</h2>
+    <p><code>predict</code> pairs each passing alignment's left and right genes when they point the same way (sense with sense; an antisense pair is swapped so the 5′ gene comes first). The pair <code>geneA--geneB</code> is the candidate fusion.</p>
+    <p>Junction reads are grouped by their exact breakpoint, which also records whether both sides sit on a <dfn data-g="refsplice">reference splice site</dfn> (delta 0 on both) and whether each side has a <dfn data-g="ldas">long anchor</dfn> of 25 bases or more. Spanning fragments are counted for a breakpoint when their mates lie on the correct side of it. Duplicate alignments (same coordinates and CIGARs) count once.</p>
+    <p>Fusion RM sample: <b>16,326</b> candidate breakpoints over <b>14,667</b> gene pairs. Most have one or two reads.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 200" role="img" aria-label="Five junction reads cross the same breakpoint and three spanning fragments sit on either side; they become one candidate row with J 5 and S 3.">
+        <line x1="210" y1="6" x2="210" y2="142" stroke="currentColor" stroke-dasharray="3 3"/>
+        <text x="216" y="16" class="m" style="font-size:12px">breakpoint</text>
+        <g fill="var(--ac)"><rect x="150" y="26" width="60" height="8"/><rect x="170" y="40" width="40" height="8"/><rect x="130" y="54" width="80" height="8"/><rect x="160" y="68" width="50" height="8"/><rect x="185" y="82" width="25" height="8"/></g>
+        <g fill="var(--rm)"><rect x="210" y="26" width="40" height="8"/><rect x="210" y="40" width="60" height="8"/><rect x="210" y="54" width="20" height="8"/><rect x="210" y="68" width="50" height="8"/><rect x="210" y="82" width="75" height="8"/></g>
+        <g><rect x="40" y="104" width="40" height="8" fill="var(--ac)"/><rect x="300" y="104" width="40" height="8" fill="var(--rm)"/><line x1="80" y1="108" x2="300" y2="108" stroke="currentColor" stroke-opacity=".4" stroke-dasharray="3 3"/>
+           <rect x="70" y="118" width="40" height="8" fill="var(--ac)"/><rect x="330" y="118" width="40" height="8" fill="var(--rm)"/><line x1="110" y1="122" x2="330" y2="122" stroke="currentColor" stroke-opacity=".4" stroke-dasharray="3 3"/>
+           <rect x="20" y="132" width="40" height="8" fill="var(--ac)"/><rect x="280" y="132" width="40" height="8" fill="var(--rm)"/><line x1="60" y1="136" x2="280" y2="136" stroke="currentColor" stroke-opacity=".4" stroke-dasharray="3 3"/></g>
+        <text x="300" y="60" class="m">5 junction reads</text>
+        <text x="380" y="124" class="m">3 spanning</text>
+        <rect x="0" y="156" width="440" height="40" rx="6" fill="none" stroke="currentColor" stroke-opacity=".3"/>
+        <text x="10" y="181" class="t">A--B  chr2:42522656:+  chr7:140794467:-  J=5 S=3</text>
+      </svg>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/predict.cpp#L444">predict.cpp · run_predict</a><span>entry point used by <code>fsf run</code></span></li>
+      <li><a data-src="src/stages/predict.cpp#L163">predict.cpp · Predictor::add</a><span>dedup, orientation, breakpoint and span grouping</span></li>
+      <li><a data-src="src/stages/predict.cpp#L360">predict.cpp · consistent_left / _right</a><span>does a spanning fragment fit the breakpoint</span></li>
+      <li><a data-src="src/stages/predict.cpp#L239">predict.cpp · Predictor::write</a><span>candidate table in a fixed, written sort order</span></li>
+    </ul><div class="rep">Replaces <code>STAR-Fusion.predict</code> · 12.0 s → 2.1 s</div></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="s-filter"><div class="wrap">
+  <span class="tag">Step 5 · Filters</span>
+  <h2>Support, isoform and paralog filters cut 16,326 candidates to 84</h2>
+  <p><code>filter</code> scores every candidate as <b>score = 4·J + S</b>, halved if the breakpoint isn't on a reference splice site, and works through the list from the best score down. Each candidate that falls out is written with its reason to <code>.filt_info</code>.</p>
+  <div class="step" style="margin-top:18px">
+    <div>
+      <div class="scroll"><table>
+        <thead><tr><th>Sub-step, in order</th><th>Rule (default)</th><th class="n">Removed</th></tr></thead>
+        <tbody>
+          <tr><td>Merge nearby novel breakpoints</td><td>non-reference breakpoints of one gene pair within 5 bases join the best-scoring one</td><td class="n">292</td></tr>
+          <tr><td>Total support</td><td>J + S ≥ 2</td><td class="n">14,960</td></tr>
+          <tr><td>Novel junction support</td><td>non-reference breakpoint needs J ≥ 3</td><td class="n">672</td></tr>
+          <tr><td>Junction reads</td><td>J ≥ 1 (unless the rule file exempts the pair)</td><td class="n">5</td></tr>
+          <tr><td>Spanning only</td><td>with no junction read, S ≥ 5 (only reached when the J ≥ 1 rule is off or the pair is exempt)</td><td class="n">0</td></tr>
+          <tr><td>Long anchors</td><td>with no spanning fragment, a junction read must anchor ≥ 25 bases on both sides</td><td class="n">231</td></tr>
+          <tr><td>One fusion per breakpoint</td><td>keep the best-scoring gene pair at each breakpoint</td><td class="n">7</td></tr>
+          <tr><td><dfn data-g="em">EM</dfn>, then minor isoforms</td><td>shared reads split by EM; an isoform with under 10% of its fusion's top est_J goes</td><td class="n">30</td></tr>
+          <tr><td>BLAST (paralog) filter</td><td>drop A--B if A and B are similar in sequence, or a better A--B′ was seen and B′ ~ B</td><td class="n">45</td></tr>
+          <tr><td><dfn data-g="promisc">Promiscuity</dfn> filter</td><td>a gene with more than 10 partners: keep a fusion only with ≥ 20% of the gene's best support</td><td class="n">0</td></tr>
+          <tr><td><b>Left</b></td><td></td><td class="n"><b>84</b></td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Counts are the Fusion RM sample's. Defaults are <code>fsf run</code>'s; every one has an option (<code>--min-sum-frags</code>, <code>--max-promiscuity</code>, …).</p>
+    </div>
+    <div>
+      <div class="fig">
+        <svg class="d" viewBox="0 0 440 150" role="img" aria-label="EM: a read shared by two isoforms is split in proportion to their unique support, 8 to 1.">
+          <text x="0" y="16" class="m">EM: a read compatible with two isoforms</text>
+          <text x="0" y="50" class="t">isoform 1</text><text x="0" y="96" class="t">isoform 2</text>
+          <g fill="var(--ac)"><rect x="90" y="40" width="16" height="14"/><rect x="110" y="40" width="16" height="14"/><rect x="130" y="40" width="16" height="14"/><rect x="150" y="40" width="16" height="14"/><rect x="170" y="40" width="16" height="14"/><rect x="190" y="40" width="16" height="14"/><rect x="210" y="40" width="16" height="14"/><rect x="230" y="40" width="16" height="14"/></g>
+          <rect x="90" y="86" width="16" height="14" fill="var(--ac)" opacity=".55"/>
+          <rect x="270" y="62" width="16" height="14" fill="none" stroke="var(--rm)" stroke-width="2"/>
+          <line x1="270" y1="62" x2="252" y2="50" stroke="currentColor" stroke-opacity=".4"/><line x1="270" y1="76" x2="112" y2="92" stroke="currentColor" stroke-opacity=".4"/>
+          <text x="294" y="74" class="m">shared read</text>
+          <text x="290" y="50">est_J 8.89</text><text x="140" y="98">est_J 1.11</text>
+          <text x="0" y="136" class="m">The share follows each isoform's own support, re-estimated until stable.</text>
+        </svg>
+      </div>
+      <div class="fig" style="margin-top:14px">
+        <svg class="d" viewBox="0 0 440 130" role="img" aria-label="BLAST filter: A--B passes first; A--B2 is removed because B2 is a paralog of B.">
+          <text x="0" y="16" class="m">BLAST filter, best score first</text>
+          <circle cx="60" cy="70" r="22" fill="var(--ac)"/><text x="54" y="75" style="fill:var(--bg)">A</text>
+          <circle cx="250" cy="40" r="22" fill="var(--ac)"/><text x="244" y="45" style="fill:var(--bg)">B</text>
+          <circle cx="250" cy="104" r="20" fill="var(--rm)"/><text x="240" y="109" style="fill:var(--bg)">B2</text>
+          <line x1="82" y1="64" x2="228" y2="44" stroke="var(--ac)" stroke-width="3"/>
+          <line x1="82" y1="76" x2="230" y2="100" stroke="var(--rm)" stroke-width="2" stroke-dasharray="5 4"/>
+          <line x1="250" y1="62" x2="250" y2="84" stroke="currentColor" stroke-dasharray="2 3"/>
+          <text x="258" y="78" class="m">paralogs</text>
+          <text x="296" y="44">kept</text><text x="296" y="108">removed</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <h3>Try the support rules</h3>
+  <div class="play">
+    <div>
+      <label for="pj">Junction reads J <output id="pjo" class="mono">3</output><input id="pj" type="range" min="0" max="20" value="3"></label>
+      <label for="ps">Spanning fragments S <output id="pso" class="mono">0</output><input id="ps" type="range" min="0" max="20" value="0"></label>
+      <label for="pt">Breakpoint <select id="pt"><option value="ref">reference splice site</option><option value="novel">novel (not annotated)</option></select></label>
+      <label for="pl">Long anchors on both sides (≥ 25 bases) <input id="pl" type="checkbox" checked></label>
+    </div>
+    <div aria-live="polite">
+      <div id="pv" class="verdict yes">Passes</div>
+      <div id="pr" class="out"></div>
+      <div id="psc" class="out mono" style="margin-top:8px"></div>
+      <p class="note" style="margin-top:10px">Default thresholds, raw counts. In a run, the same rules see EM estimates after the first pass.</p>
+    </div>
+  </div>
+  <div class="code"><h4>In the code: <code>src/stages/filter.cpp</code>, class Filter</h4><ul>
+    <li><a data-src="src/stages/filter.cpp#L141">Filter::run</a><span>the order of sub-steps above</span></li>
+    <li><a data-src="src/stages/filter.cpp#L301">Filter::score</a><span>4·J + S, × 0.5 for a novel breakpoint</span></li>
+    <li><a data-src="src/stages/filter.cpp#L371">merge_neighboring_nonref_splice</a><span>joins novel breakpoints within 5 bases</span></li>
+    <li><a data-src="src/stages/filter.cpp#L408">remove_insufficient_support</a><span>the five support rules</span></li>
+    <li><a data-src="src/stages/filter.cpp#L449">best_per_breakpoint</a><span>one gene pair per breakpoint</span></li>
+    <li><a data-src="src/stages/filter.cpp#L718">fusion_em</a><span>EM over shared reads (also FusionInspector's)</span></li>
+    <li><a data-src="src/stages/filter.cpp#L479">remove_minor_nonref_isoforms</a><span>under 10% of the dominant isoform</span></li>
+    <li><a data-src="src/stages/filter.cpp#L576">blast_filter</a><span>paralog pairs from <code>blast_pairs.fsf</code></span></li>
+    <li><a data-src="src/stages/filter.cpp#L623">promiscuity_filter</a><span>partners per gene, then per 100 kb locus</span></li>
+  </ul><div class="rep">Replaces <code>STAR-Fusion.filter</code> with FusionFilter's <code>blast_filter.pl</code>, <code>promiscuity_filter.pl</code> and <code>FusionEM.pm</code> · 7.7 s → 1.0 s</div></div>
+</div></section>
+
+<section class="band" id="s-ffpm"><div class="wrap step">
+  <div>
+    <span class="tag">Step 6 · Scores</span>
+    <h2>Expression and breakpoint sequence are added</h2>
+    <p><b><dfn data-g="ffpm">FFPM</dfn></b> (fusion fragments per million) is est_J + est_S divided by the sample's total fragments, times one million. It makes support comparable between samples of different depth.</p>
+    <p><b>Splice info</b> reads the genome at each breakpoint: the two bases just past the donor side and just before the acceptor side (the <dfn data-g="dinuc">splice dinucleotides</dfn>, GT and AG for a normal intron), and the <dfn data-g="entropy">Shannon entropy</dfn> of the 15 bases next to each breakpoint. Low entropy (repeats such as AAAAAA) is a warning sign used downstream.</p>
+    <p class="note">Example: J 8, S 2 in a sample of 11,157,141 fragments → FFPM = 10 / 11.16 = 0.8963.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 150" role="img" aria-label="Donor side ends at the breakpoint followed by GT; acceptor side starts after AG. The 15 bases next to each breakpoint give the entropy.">
+        <text x="0" y="16" class="m">gene A (donor)</text><text x="250" y="16" class="m">gene B (acceptor)</text>
+        <g class="t">
+          <text x="0" y="50">…CTGACCAAGCTCCAG</text><text x="132" y="50" style="fill:var(--rm);font-weight:600">GT</text><text x="150" y="50">AAGT…</text>
+          <text x="250" y="50">…TTTC</text><text x="290" y="50" style="fill:var(--rm);font-weight:600">AG</text><text x="308" y="50">GAAGCCTCGTTACAG…</text>
+        </g>
+        <line x1="131" y1="30" x2="131" y2="70" stroke="currentColor" stroke-dasharray="3 3"/>
+        <line x1="307" y1="30" x2="307" y2="70" stroke="currentColor" stroke-dasharray="3 3"/>
+        <rect x="8" y="58" width="122" height="5" fill="var(--ac)"/><rect x="309" y="58" width="122" height="5" fill="var(--ac)"/>
+        <text x="8" y="84" class="m">15 bases → entropy 1.89</text><text x="309" y="84" class="m">15 bases → entropy 1.99</text>
+        <text x="0" y="122">LeftBreakDinuc GT · RightBreakDinuc AG → GT-AG, a canonical splice</text>
+      </svg>
+    </div>
+    <div class="code"><h4>In the code: <code>src/stages/post_filter.cpp</code></h4><ul>
+      <li><a data-src="src/stages/post_filter.cpp#L118">add_ffpm</a><span>FFPM column</span></li>
+      <li><a data-src="src/stages/post_filter.cpp#L130">add_splice_info</a><span>dinucleotides and entropy per breakpoint</span></li>
+      <li><a data-src="src/stages/post_filter.cpp#L76">examine_breakpoint</a><span>which bases to read, by strand and side</span></li>
+      <li><a data-src="src/core/fasta_index.hpp#L1">core/fasta_index.hpp</a><span>one <code>pread</code> per fetch through the .fai</span></li>
+    </ul><div class="rep">Replaces <code>incorporate_FFPM_into_final_report.pl</code> and <code>append_breakpoint_junction_info.pl</code></div></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="s-annot"><div class="wrap step">
+  <div>
+    <span class="tag">Step 7 · Annotate and filter</span>
+    <h2>Known fusions are labelled; red herrings and RT artifacts go</h2>
+    <p><b>Annotate.</b> Each gene pair is looked up in the library's fusion database: cancer collections (Mitelman, COSMIC, ChimerDB, …), normal-tissue collections (GTEx, BodyMap, …), gene families and the pair's genomic distance (<code>INTRACHROMOSOMAL[chr2:0.05Mb]</code>, …). The labels go into the <code>annots</code> column.</p>
+    <p><b>Annotation filter.</b> The library's rule removes <dfn data-g="redherring">red herrings</dfn>: pairs seen in normal tissue, in the same gene family, on chrM, or between HLA or immunoglobulin genes, unless a cancer database lists them. Fusion RM sample: <b>1</b> removed (a same-family pair), 83 left.</p>
+    <p><b><dfn data-g="rt">RT-artifact</dfn> filter.</b> A breakpoint whose splice dinucleotides aren't GT-AG, GC-AG or AT-AC looks like a reverse-transcriptase template switch, not splicing. Such fusions go unless a cancer database lists them or the name contains IGH or DUX4. Fusion RM sample: <b>30</b> removed, 53 left.</p>
+    <p><b>Minimum FFPM.</b> Fusions under 0.1 FFPM go. Fusion RM sample: 0 removed, <b>53 final calls</b>.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <div class="scroll"><table>
+        <thead><tr><th>Splice dinucleotides</th><th>Cancer database lists it</th><th>RT filter</th></tr></thead>
+        <tbody>
+          <tr><td>GT-AG, GC-AG, AT-AC</td><td>either</td><td style="color:var(--ok)">kept</td></tr>
+          <tr><td>other (e.g. AG-GT)</td><td>yes</td><td style="color:var(--ok)">kept</td></tr>
+          <tr><td>other</td><td>no, name has IGH or DUX4</td><td style="color:var(--ok)">kept</td></tr>
+          <tr><td>other</td><td>no</td><td style="color:var(--rm)">removed</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">A fusion is judged by its best-supported breakpoint first: once one breakpoint of a fusion passes, its other breakpoints pass too.</p>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/post_filter.cpp#L308">FusionAnnotator::annotate</a><span>database labels and genomic distance</span></li>
+      <li><a data-src="src/stages/post_filter.cpp#L147">annotation_filter</a><span>applies the library rule</span></li>
+      <li><a data-src="src/core/annot_rule.cpp#L201">annot_rule.cpp · annot_rule_reject_reason</a><span>what <code>AnnotFilterRule.pm</code> rejects</span></li>
+      <li><a data-src="src/stages/post_filter.cpp#L191">rt_artifact_filter</a><span>dinucleotides and the free-pass list</span></li>
+      <li><a data-src="src/stages/post_filter.cpp#L226">min_ffpm_filter</a><span>FFPM ≥ 0.1</span></li>
+    </ul><div class="rep">Replaces FusionAnnotator, <code>filter_by_annotation_rules.pl</code>, <code>filter_likely_RT_artifacts.pl</code>, <code>filter_by_min_FFPM.pl</code></div></div>
+  </div>
+</div></section>
+
+<section class="band" id="s-outputs"><div class="wrap">
+  <span class="tag">Step 8 · Outputs</span>
+  <h2>The call table, its protein effect and the reads behind it</h2>
+  <div class="cols" style="margin-top:12px">
+    <div class="card">
+      <h3 style="margin-top:0">Final tables</h3>
+      <p><code>star-fusion.fusion_predictions.tsv</code> holds every call with its read names. The <code>.abridged.tsv</code> drops the two read-name columns.</p>
+      <div class="code"><ul><li><a data-src="src/stages/post_filter.cpp#L235">exclude_columns</a><span>the abridged table</span></li></ul></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Coding effect</h3>
+      <p>With <code>--examine-coding-effect</code>: for each pair of coding sequences of A and B, cut both at the breakpoints, join, translate, and call it <dfn data-g="frame">INFRAME or FRAMESHIFT</dfn> from the codon phases. Kept <dfn data-g="pfam">Pfam domains</dfn> are listed per side. The best pair is reported: in-frame first, then the longest protein.</p>
+      <div class="code"><ul><li><a data-src="src/stages/coding_effect.cpp#L345">coding_effect.cpp · add_coding_effect</a><span>replaces <code>fusion_to_coding_region_effect.pl</code></span></li></ul></div>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">Evidence reads</h3>
+      <p>With <code>--extract-fusion-reads</code> (and always with FusionInspector inspect): every junction read and spanning fragment of the final calls is copied from the FASTQs, with the fusion name on the <code>+</code> line. One thread per FASTQ.</p>
+      <div class="code"><ul><li><a data-src="src/stages/evidence_reads.cpp#L148">evidence_reads.cpp · extract_evidence_reads</a><span>replaces <code>get_FUSION_EVIDENCE_fastqs.pl</code></span></li></ul></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band alt" id="s-fi"><div class="wrap step">
+  <div>
+    <span class="tag">Step 9 · Optional</span>
+    <h2>FusionInspector checks each call on its own fusion contig</h2>
+    <p>With <code>--fusion-inspector inspect</code> or <code>validate</code>, fsf runs its built-in FusionInspector. For every called gene pair it builds a <dfn data-g="contig">fusion contig</dfn>: gene A's region, 1,000 Ns, gene B's region, each on its own strand. STAR then aligns reads to these contigs. In a contig a fusion read is an ordinary spliced alignment, so the evidence is re-counted with a second, independent alignment.</p>
+    <table><tbody>
+      <tr><td><b>inspect</b></td><td>aligns only the evidence reads to the contigs. Fast. On the Fusion RM sample it calls 49 of the 53.</td></tr>
+      <tr><td><b>validate</b></td><td>aligns all reads to the genome plus the contigs, so it can find evidence the first pass missed, and reports FFPM. A second full STAR run.</td></tr>
+    </tbody></table>
+    <p>It then repeats the calling steps on the contig alignments (junction and spanning reads, EM, thresholds, BLAST and promiscuity filters, splice info, microhomology, annotation, coding effect) and writes an interactive HTML report with IGV views of every fusion. The 42 steps each leave a checkpoint, so a stopped run resumes.</p>
+  </div>
+  <div>
+    <div class="fig">
+      <svg class="d" viewBox="0 0 440 150" role="img" aria-label="A fusion contig: gene A region, 1000 Ns, gene B region. A fusion read aligns across as a spliced read.">
+        <text x="0" y="16" class="m">fusion contig for A--B</text>
+        <rect x="0" y="40" width="180" height="22" rx="3" fill="var(--ac)" opacity=".25"/><rect x="180" y="40" width="80" height="22" fill="currentColor" opacity=".12"/><rect x="260" y="40" width="180" height="22" rx="3" fill="var(--rm)" opacity=".25"/>
+        <g fill="var(--ac)"><rect x="20" y="40" width="30" height="22"/><rect x="80" y="40" width="30" height="22"/><rect x="140" y="40" width="30" height="22"/></g>
+        <g fill="var(--rm)"><rect x="280" y="40" width="30" height="22"/><rect x="340" y="40" width="30" height="22"/><rect x="396" y="40" width="30" height="22"/></g>
+        <text x="196" y="56" class="m">1000 N</text>
+        <rect x="140" y="94" width="30" height="10" fill="var(--ac)"/><rect x="340" y="94" width="30" height="10" fill="var(--rm)"/>
+        <path d="M170 99 C 230 78, 290 78, 340 99" fill="none" stroke="currentColor" stroke-opacity=".6"/>
+        <text x="190" y="128" class="m">fusion read = one spliced alignment</text>
+      </svg>
+    </div>
+    <div class="code"><h4>In the code</h4><ul>
+      <li><a data-src="src/stages/inspect.cpp#L306">inspect.cpp · cmd_inspect</a><span>the 42 checkpointed steps</span></li>
+      <li><a data-src="src/stages/fi_contigs.cpp#L1">fi_contigs.cpp</a><span>contig FASTA and GTF</span></li>
+      <li><a data-src="src/stages/fi_star.cpp#L1">fi_star.cpp</a><span>STAR on the contigs, duplicate marking</span></li>
+      <li><a data-src="src/stages/fi_reads.cpp#L1">fi_reads.cpp</a><span>junction and spanning reads from the BAM</span></li>
+      <li><a data-src="src/stages/fi_calls.cpp#L1">fi_calls.cpp</a><span>coalesce, EM, thresholds, filters, microhomology, FFPM</span></li>
+      <li><a data-src="src/stages/fi_tracks.cpp#L1">fi_tracks.cpp</a><span>IGV tracks: genes, Pfam, similar regions</span></li>
+      <li><a data-src="src/stages/fi_report.cpp#L1">fi_report.cpp</a><span>read BAMs, report JSON, igv-reports HTML</span></li>
+    </ul><div class="rep">Replaces FusionInspector 2.10.0 and igv-reports 1.8.0 · after STAR, about 520 s → 40 s</div></div>
+  </div>
+</div></section>
+
+<section class="band" id="s-diff"><div class="wrap">
+  <h2>Same results as STAR-Fusion, by design</h2>
+  <p>Every stage was ported one at a time and compared with the Perl or Python program it replaces. Given the same <code>Chimeric.out.junction</code>, fsf writes all 26 STAR-Fusion files (22 byte-identical, 4 identical as sets) and all 124 FusionInspector files. Where the original's order depended on Perl hash order, fsf uses a fixed, written order. These are the places where fsf behaves differently on purpose:</p>
+  <div class="scroll"><table>
+    <thead><tr><th>STAR-Fusion v1.15.1</th><th>fsf</th></tr></thead>
+    <tbody>
+      <tr><td>Stages are separate Perl scripts that pass files</td><td>One process: <code>fsf run</code> passes tables in memory; <code>--keep-intermediates</code> writes the Perl's files</td></tr>
+      <tr><td>A thread boundary inside a junction line could drop a read's support, depending on <code>--CPU</code></td><td>Each line belongs to one thread; output is the same at every <code>--cpu</code></td></tr>
+      <tr><td>Ties between gene loci and some output orders follow Perl hash order</td><td>First locus in GTF order; sorts with written tie-breakers</td></tr>
+      <tr><td>STAR is required and version-checked in every run</td><td>Not needed with <code>-J</code> alone</td></tr>
+      <tr><td>Options in mixed spellings (<code>--genome_lib_dir</code>, <code>--CPU</code>)</td><td>Lower case with dashes; old spellings are rejected with a hint</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band alt" id="code-map"><div class="wrap">
+  <h2>Code map</h2>
+  <p>The source is restrained C++20: flat sorted arrays and open-addressing hash maps, memory-mapped inputs, no node-based maps in the hot paths. Every stage is also a command of its own (<code>fsf map</code>, <code>fsf filter</code>, …) that reads and writes the original script's files, for checking one stage at a time.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Folder</th><th>What is there</th></tr></thead>
+    <tbody>
+      <tr><td><a data-src="src/cli/main.cpp#L19"><code>src/cli/</code></a></td><td>Entry point and command table, options parser, start-up CPU check (an AVX2 build refuses a CPU without AVX2)</td></tr>
+      <tr><td><a data-src="src/stages/run.cpp#L1"><code>src/stages/run.cpp</code></a></td><td>The STAR-Fusion driver: step list, checkpoints in <code>_starF_checkpoints/</code>, in-memory hand-off</td></tr>
+      <tr><td><code>src/stages/</code></td><td><code>map</code>, <code>multimap</code>, <code>predict</code>, <code>filter</code>, <code>post_filter</code> (FFPM, splice info, annotation, annotation/RT/FFPM filters), <code>coding_effect</code>, <code>evidence_reads</code>, <code>prep_lib</code>, and the FusionInspector files <code>inspect</code>, <code>fi_*</code></td></tr>
+      <tr><td><code>src/core/</code></td><td>Memory-mapped files, Perl-compatible parsing, exon interval index, gene-pair tables, Berkeley DB reader, annotation-rule config, JSON, FASTA index, buffered output, logging</td></tr>
+      <tr><td><code>tests/</code></td><td><code>test_core.cpp</code> unit tests; <code>e2e/</code> end-to-end test on a 1% slice of the Fusion RM sample with a cut-down library (53 calls, 46 of 51 known breakpoints)</td></tr>
+      <tr><td><code>third_party/</code></td><td>htslib 1.21, zlib 1.3.1, ankerl::unordered_dense 4.4.0, igv-reports' HTML template</td></tr>
+    </tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="glossary"><div class="wrap">
+  <h2>Glossary</h2>
+  <p class="note">Dotted terms in the text show these definitions on hover or focus.</p>
+  <dl class="gl" id="gl">
+    <div id="g-fusion"><dt>Gene fusion</dt><dd>Two genes joined into one, usually by a translocation, inversion or deletion. Many are cancer drivers (BCR::ABL1, EML4::ALK). Written geneA--geneB, 5′ gene first.</dd></div>
+    <div id="g-chimeric"><dt>Chimeric alignment</dt><dd>A read or read pair that aligns to two places the genome doesn't join: different chromosomes, opposite strands, or far apart.</dd></div>
+    <div id="g-junction"><dt>Junction read (split read)</dt><dd>A read that crosses the fusion joint: part aligns to gene A, the rest to gene B. Counted as J. It gives the exact breakpoint.</dd></div>
+    <div id="g-spanning"><dt>Spanning fragment</dt><dd>A read pair with one mate in gene A and the other in gene B, neither crossing the joint. Counted as S.</dd></div>
+    <div id="g-breakpoint"><dt>Breakpoint</dt><dd>The last base of gene A and the first base of gene B in the fusion RNA, written chr:position:strand for each side.</dd></div>
+    <div id="g-chimjunc"><dt>Chimeric.out.junction</dt><dd>STAR's table of chimeric alignments: 21 columns per alignment, ending with a <code># Nreads</code> line that gives the sample's total fragments.</dd></div>
+    <div id="g-cigar"><dt>CIGAR string</dt><dd>A compact description of how a read aligns, e.g. <code>60M1200N40M</code>: 60 matching bases, a 1,200-base intron, 40 matching bases.</dd></div>
+    <div id="g-anchor"><dt>Anchor length</dt><dd>How many bases of a junction read lie on one side of the joint. A short anchor (a few bases) can align by chance.</dd></div>
+    <div id="g-ldas"><dt>Long double anchor support (LDAS)</dt><dd>At least one junction read with 25 or more bases on both sides of the breakpoint. Required when a fusion has no spanning fragments.</dd></div>
+    <div id="g-refsplice"><dt>Reference splice site</dt><dd>A breakpoint exactly at annotated exon boundaries on both sides (SpliceType ONLY_REF_SPLICE). Others are INCL_NON_REF_SPLICE and score half.</dd></div>
+    <div id="g-multimap"><dt>Multimapping read</dt><dd>A read that aligns equally well to more than one place, often because of repeats or paralogous genes.</dd></div>
+    <div id="g-paralog"><dt>Paralog / BLAST pair</dt><dd>Two genes similar in sequence, found by an all-against-all BLAST of transcripts in the library. Reads can't tell them apart, so a fusion between them, or to one of them, is suspect.</dd></div>
+    <div id="g-promisc"><dt>Promiscuous gene</dt><dd>A gene that appears in fusions with many partners in one sample. Usually a highly expressed gene producing noise, rarely a real hub.</dd></div>
+    <div id="g-em"><dt>EM (expectation maximization)</dt><dd>An iterative method that splits reads shared by several fusion isoforms in proportion to each isoform's estimated abundance. Its results are est_J and est_S.</dd></div>
+    <div id="g-ffpm"><dt>FFPM</dt><dd>Fusion fragments per million total fragments: (est_J + est_S) / total × 10<sup>6</sup>. A depth-normalized expression level. Default minimum 0.1.</dd></div>
+    <div id="g-dinuc"><dt>Splice dinucleotides</dt><dd>The two intron bases next to each exon end. Nearly all human introns start GT and end AG (also GC-AG, AT-AC).</dd></div>
+    <div id="g-entropy"><dt>Shannon entropy</dt><dd>A measure of sequence variety, 0 for AAAAAAA up to 2 for evenly mixed bases. Low entropy next to a breakpoint suggests a repeat-driven artifact.</dd></div>
+    <div id="g-rt"><dt>RT artifact</dt><dd>A false chimera made in the lab when reverse transcriptase jumps from one RNA to another while making cDNA. Its joints don't follow splice signals.</dd></div>
+    <div id="g-redherring"><dt>Red herring</dt><dd>A gene pair that looks like a fusion but is known to be benign: seen in normal tissue, a read-through of neighbouring genes, or within one gene family.</dd></div>
+    <div id="g-frame"><dt>In-frame / frameshift</dt><dd>In-frame: gene B's coding sequence continues in its own reading frame after the joint, so a hybrid protein can be made. Frameshift: the frame breaks.</dd></div>
+    <div id="g-pfam"><dt>Pfam domain</dt><dd>A known protein domain (e.g. a kinase domain). Whether the fusion keeps it helps judge function.</dd></div>
+    <div id="g-ctat"><dt>CTAT genome library</dt><dd>The Broad Institute's bundle for STAR-Fusion: GRCh38 genome, STAR index, GENCODE annotation, and fusion and paralog databases.</dd></div>
+    <div id="g-contig"><dt>Fusion contig</dt><dd>A small artificial sequence made of gene A, a spacer of Ns, and gene B, built so that fusion reads align to it as ordinary spliced reads.</dd></div>
+    <div id="g-itree"><dt>Interval index</dt><dd>A data structure answering "which exons overlap this range" in logarithmic time. fsf's keeps exons in a sorted array and rebuilds the original's tree shape, so hits come back in the same order.</dd></div>
+    <div id="g-mmap"><dt>Memory-mapped file</dt><dd>A file the operating system maps into memory, read on demand page by page. Nothing is parsed up front.</dd></div>
+  </dl>
+</div></section>
+</main>
+
+<footer class="band alt"><div class="wrap">
+  <p>fsf · BSD-3-Clause · <a href="https://github.com/roysomak4/fsf#readme">Back to the README on GitHub</a>. Code links point to release v1.0.0. Counts on this page come from the Fusion RM sample, the Anchor Molecular Multiplexed RNA Fusion Panel reference material.</p>
+</div></footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script>
+{
+const REPO = "https://github.com/roysomak4/fsf/blob/v1.0.0/";
+const root = document.documentElement;
+
+// Theme: dark by default, remembered per browser when storage is available.
+const btn = document.getElementById("theme");
+const setTheme = t => {
+  root.dataset.theme = t;
+  btn.textContent = t === "dark" ? "Light" : "Dark";
+  btn.setAttribute("aria-label", t === "dark" ? "Switch to light mode" : "Switch to dark mode");
+};
+let saved = null;
+try { saved = localStorage.getItem("fsf-theme"); } catch (e) {}
+setTheme(saved === "light" ? "light" : "dark");
+btn.addEventListener("click", () => {
+  const t = root.dataset.theme === "dark" ? "light" : "dark";
+  setTheme(t);
+  try { localStorage.setItem("fsf-theme", t); } catch (e) {}
+});
+
+// Code links.
+for (const a of document.querySelectorAll("a[data-src]")) { a.href = REPO + a.dataset.src; a.target = "_blank"; a.rel = "noopener"; }
+
+// Funnel: the route through the pipeline, counts from the Fusion RM sample.
+const steps = [
+  {ph: "Align"},
+  {id: "s-star", nm: "STAR", cmd: "STAR (external)", ds: "Sequenced fragments in", n: 11157141, u: "fragments"},
+  {id: "s-star", nm: "Chimeric alignments", cmd: "Chimeric.out.junction", ds: "Reads STAR aligns in two pieces", n: 5023366, u: "alignments"},
+  {ph: "Assign to genes"},
+  {id: "s-map", nm: "Map to genes", cmd: "fsf map", ds: "Both pieces hit an annotated gene", n: 2084144, u: "alignments", cut: 1},
+  {id: "s-multimap", nm: "Multimap filter", cmd: "fsf multimap", ds: "Unambiguous, not self-similar", n: 1551197, u: "reads", cut: 1},
+  {ph: "Call candidates"},
+  {id: "s-predict", nm: "Predict", cmd: "fsf predict", ds: "Reads grouped by gene pair and breakpoint", n: 16326, u: "candidates"},
+  {ph: "Filter and score"},
+  {id: "s-filter", nm: "Support and EM", cmd: "fsf filter", ds: "Enough reads, long anchors, major isoform", n: 129, u: "candidates", cut: 1},
+  {id: "s-filter", nm: "BLAST and promiscuity", cmd: "fsf filter", ds: "Not a paralog pair, not a noisy hub gene", n: 84, u: "candidates", cut: 1},
+  {id: "s-ffpm", nm: "FFPM and splice info", cmd: "fsf ffpm, splice-info", ds: "Expression and breakpoint sequence added", n: 84, u: "candidates"},
+  {id: "s-annot", nm: "Annotation filter", cmd: "fsf annotate, annot-filter", ds: "Known fusions labelled, red herrings out", n: 83, u: "candidates", cut: 1},
+  {id: "s-annot", nm: "RT-artifact filter", cmd: "fsf rt-filter", ds: "Breakpoints follow splice signals", n: 53, u: "candidates", cut: 1},
+  {id: "s-annot", nm: "Min FFPM 0.1", cmd: "fsf min-ffpm", ds: "Final fusion calls", n: 53, u: "fusions"},
+  {ph: "Report (optional)"},
+  {id: "s-outputs", nm: "Coding effect, evidence reads", cmd: "fsf coding-effect, evidence-reads", ds: "Protein effect, reads per call", n: 53, u: "fusions"},
+  {id: "s-fi", nm: "FusionInspector inspect", cmd: "fsf inspect", ds: "Re-aligned to fusion contigs", n: 49, u: "fusions"}
+];
+const top = Math.log10(12e6);
+const fmt = n => n.toLocaleString("en-US");
+document.getElementById("funnel").innerHTML = steps.map(s => s.ph
+  ? `<div class="phase">${s.ph}</div>`
+  : `<a class="row" role="listitem" href="#${s.id}"><div class="nm">${s.nm}<small>${s.cmd}</small></div>` +
+    `<div class="mt"><div class="ds">${s.ds}</div><div class="meter${s.cut ? " cut" : ""}"><i style="width:${(Math.log10(s.n) / top * 100).toFixed(1)}%"></i></div></div>` +
+    `<div class="num">${fmt(s.n)}<small>${s.u}</small></div></a>`).join("");
+
+// Glossary tooltips.
+const tip = document.getElementById("tip");
+const show = el => {
+  const g = document.getElementById("g-" + el.dataset.g);
+  if (!g) return;
+  tip.replaceChildren();
+  const b = document.createElement("b");
+  b.textContent = g.querySelector("dt").textContent;
+  tip.append(b, g.querySelector("dd").textContent);
+  const r = el.getBoundingClientRect();
+  tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = Math.min(Math.max(8, r.left), innerWidth - w - 8);
+  let y = r.bottom + 8;
+  if (y + h > innerHeight - 8) y = r.top - h - 8;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+};
+const hide = () => tip.classList.remove("on");
+for (const d of document.querySelectorAll("dfn[data-g]")) {
+  d.tabIndex = 0;
+  d.addEventListener("mouseenter", () => show(d));
+  d.addEventListener("focus", () => show(d));
+  d.addEventListener("mouseleave", hide);
+  d.addEventListener("blur", hide);
+  d.addEventListener("click", () => { location.hash = "g-" + d.dataset.g; });
+}
+addEventListener("scroll", hide, {passive: true});
+
+// Support-rule playground: remove_insufficient_support() with default thresholds.
+const $ = id => document.getElementById(id);
+const play = () => {
+  const J = +$("pj").value, S = +$("ps").value, novel = $("pt").value === "novel", ldas = $("pl").checked;
+  $("pjo").textContent = J; $("pso").textContent = S;
+  let why = "";
+  if (J + S < 2) why = `J + S = ${J + S}, under the minimum of 2 (--min-sum-frags).`;
+  else if (novel && J < 3) why = `A novel breakpoint needs 3 junction reads; it has ${J} (--min-novel-junction-support).`;
+  else if (J < 1) why = "No junction reads; at least 1 is needed (--min-junction-reads) unless the library rule exempts the pair.";
+  else if (S < 1 && !ldas) why = "No spanning fragments and no junction read anchored by 25 bases on both sides (--require-ldas).";
+  const ok = !why;
+  $("pv").textContent = ok ? "Passes" : "Removed";
+  $("pv").className = "verdict " + (ok ? "yes" : "no");
+  $("pr").textContent = ok ? "Passes the support rules. Next: one fusion per breakpoint, EM, and the paralog and promiscuity filters." : why;
+  const sc = (4 * J + S) * (novel ? 0.5 : 1);
+  $("psc").textContent = `score = (4×${J} + ${S})${novel ? " × 0.5" : ""} = ${sc}`;
+};
+for (const id of ["pj", "ps", "pt", "pl"]) $(id).addEventListener("input", play);
+play();
+
+// Highlight the current section in the nav.
+const links = [...document.querySelectorAll("#nav a")];
+const secs = links.map(a => document.querySelector(a.getAttribute("href")));
+const navObs = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting) {
+    const i = secs.indexOf(e.target);
+    links.forEach((a, k) => a.classList.toggle("on", k === i));
+  }
+}, {rootMargin: "-40% 0px -55% 0px"});
+secs.forEach(s => s && navObs.observe(s));
+}
+</script>
+</body>
+</html>
