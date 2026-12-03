@@ -1,6 +1,6 @@
 # fsf: fast STAR-Fusion
 
-`fsf` finds gene fusions in RNA-seq reads. It is a rewrite of [STAR-Fusion](https://github.com/STAR-Fusion/STAR-Fusion) v1.15.1 and FusionInspector that gives the same results, with the same options and output files, about twice as fast.
+`fsf` is a C++ rewrite of the popular [STAR-Fusion](https://github.com/STAR-Fusion/STAR-Fusion) v1.15.1 and FusionInspector software that is orders of magnitude faster for identification of gene fusions from short-read RNA-seq data aligned using the STAR aligner.
 
 Contents: [Quick start](#quick-start) · [More about running fsf](#more-about-running-fsf) · [Other servers and installs](#other-servers-and-installs) · [The genome library](#the-genome-library) · [Reference](#reference) · [Performance and validation](#performance-and-validation) · [For developers](#for-developers) · [Licence](#licence)
 
