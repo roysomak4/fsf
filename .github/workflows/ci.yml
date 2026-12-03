@@ -1,10 +1,12 @@
 # Builds every preset natively in docker/build.Dockerfile and runs the unit tests.
 # Each job runs scripts/ci.sh, which can be run the same way locally.
+# Flow: merge a feature branch into test locally and push test; main is fast-forwarded to test
+# only after this workflow is green there. Pull requests (e.g. from forks) run it too.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [test]
   pull_request:
   workflow_dispatch:
 
