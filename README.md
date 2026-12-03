@@ -1,5 +1,9 @@
 # fsf: fast STAR-Fusion
 
+[![CI](https://github.com/roysomak4/fsf/actions/workflows/ci.yml/badge.svg?branch=test)](https://github.com/roysomak4/fsf/actions/workflows/ci.yml?query=branch%3Atest)
+[![Release](https://img.shields.io/github/v/release/roysomak4/fsf)](https://github.com/roysomak4/fsf/releases/latest)
+[![Licence](https://img.shields.io/badge/licence-BSD--3--Clause-blue)](LICENSE)
+
 `fsf` is a C++ rewrite of the popular [STAR-Fusion](https://github.com/STAR-Fusion/STAR-Fusion) v1.15.1 and FusionInspector software that is orders of magnitude faster for identification of gene fusions from short-read RNA-seq data aligned using the STAR aligner.
 
 Contents: [Quick start](#quick-start) · [More about running fsf](#more-about-running-fsf) · [Other servers and installs](#other-servers-and-installs) · [The genome library](#the-genome-library) · [Reference](#reference) · [Performance and validation](#performance-and-validation) · [For developers](#for-developers) · [Licence](#licence)
