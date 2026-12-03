@@ -1,0 +1,43 @@
+# Builds every preset natively in docker/build.Dockerfile and runs the unit tests.
+# Each job runs scripts/ci.sh, which can be run the same way locally.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: ${{ matrix.preset }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: release-amd64-v3, runner: ubuntu-24.04 }
+          - { preset: release-amd64-v2, runner: ubuntu-24.04 }
+          - { preset: release-arm64,    runner: ubuntu-24.04-arm }
+          - { preset: debug-arm64,      runner: ubuntu-24.04-arm }   # ASan + UBSan
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # tags, for the git describe in fsf --version
+
+      # ASan in GCC 13 cannot map its shadow memory when the kernel uses 32 bits of mmap
+      # randomization (Ubuntu 24.04 runner kernels do). The container shares the host kernel.
+      - name: Lower mmap randomization for ASan
+        if: matrix.preset == 'debug-arm64'
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
+      - name: Build and test
+        run: scripts/ci.sh ${{ matrix.preset }}
