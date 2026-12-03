@@ -24,9 +24,6 @@ python3 tests/e2e/run_e2e.py --fsf build/release-arm64/fsf --work /tmp/fsf-e2e
    (45 MB), which are compared by SHA-256 (`expected/SHA256SUMS`). It also prints how many of
    the 51 known breakpoints were found (46).
 
-`fsf run` checks that STAR exists, and its version, even with `-J`, as STAR-Fusion does. The
-test gives it a stand-in `STAR` that only prints a version; `-J` never runs it.
-
 ## Data
 
 **Sample.** The Fusion RM sample is the Anchor Molecular Multiplexed RNA Fusion Panel

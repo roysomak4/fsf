@@ -414,17 +414,21 @@ int cmd_run(int argc, char** argv) {
     if (o.denovo) die("--denovo-reconstruct isn't supported");
     if (o.devel_star) die("--devel-star isn't supported");
 
+    // STAR is needed to align (no -J), for FusionInspector, and for the shared-memory commands.
+    // STAR-Fusion looks for it in every run; fsf doesn't with -J alone. A --star-path given is
+    // still checked.
+    const bool need_star = o.junctions.empty() || !o.fi_mode.empty() || o.star_load_and_exit || o.star_remove;
     std::string star = o.star_path;
     if (!star.empty()) {
         if (!exists(star)) die("--star-path %s: no such file", star.c_str());
         const std::string dir = full_path(star.substr(0, star.rfind('/') == std::string::npos ? 0 : star.rfind('/')));
         const char* path = std::getenv("PATH");
         ::setenv("PATH", (dir + ":" + (path ? path : "")).c_str(), 1);
-    } else {
+    } else if (need_star) {
         star = which("STAR");
         if (star.empty()) die("STAR is not on the PATH (or give --star-path)");
     }
-    check_star_version(star);
+    if (!star.empty()) check_star_version(star);
     if (!o.fi_mode.empty()) {
         if (o.fi_mode != "inspect" && o.fi_mode != "validate")
             die("--fusion-inspector takes 'inspect' or 'validate', not '%s'", o.fi_mode.c_str());

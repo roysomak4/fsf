@@ -85,21 +85,11 @@ def run(cmd, log, cwd):
         sys.exit(f"FAIL: {' '.join(cmd)} exited with {rc} (log: {log})")
 
 
-def star_stub(work):
-    """fsf run checks for STAR and its version even with -J (as STAR-Fusion does); -J never runs it."""
-    star = os.path.join(work, "bin", "STAR")
-    os.makedirs(os.path.dirname(star), exist_ok=True)
-    with open(star, "w") as f:
-        f.write("#!/bin/sh\necho 2.7.11b\n")
-    os.chmod(star, 0o755)
-    return star
-
-
 def run_fsf(fsf, lib, junction, work, name, extra):
     out = os.path.join(work, name)
     shutil.rmtree(out, ignore_errors=True)
-    run([fsf, "run", "--genome-lib-dir", lib, "-J", junction, "-O", out, "--examine-coding-effect",
-         "--star-path", star_stub(work)] + extra, out + ".out", work)
+    run([fsf, "run", "--genome-lib-dir", lib, "-J", junction, "-O", out, "--examine-coding-effect"] + extra,
+        out + ".out", work)
     return out
 
 

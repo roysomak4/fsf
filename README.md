@@ -82,29 +82,30 @@ The default `docker` builder can't hold a multi-arch image, so `--push` sends th
 
 ```bash
 mkdir -p /data/ref && cd /data/ref
-URL=https://data.broadinstitute.org/Trinity/CTAT_RESOURCE_LIB/__genome_libs_StarFv1.10
-wget $URL/GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play.tar.gz          # 33.5 GB
-wget $URL/GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play.tar.gz.md5sum
-md5sum -c GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play.tar.gz.md5sum   # must print "OK"
-tar xzf GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play.tar.gz            # 48 GB; takes a while
-rm GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play.tar.gz                 # optional
+URL=https://data.broadinstitute.org/Trinity/CTAT_RESOURCE_LIB
+wget $URL/GRCh38_gencode_v44_CTAT_lib_Oct292023.plug-n-play.tar.gz          # 36 GB
+tar xzf GRCh38_gencode_v44_CTAT_lib_Oct292023.plug-n-play.tar.gz            # 48 GB; takes a while
+rm GRCh38_gencode_v44_CTAT_lib_Oct292023.plug-n-play.tar.gz                 # optional
 ```
 
 The library is the folder `ctat_genome_lib_build_dir` inside the unpacked folder. That is what `--genome-lib-dir` points to. Keep its path in a variable for the next steps:
 
 ```bash
-export CTAT_LIB=/data/ref/GRCh38_gencode_v37_CTAT_lib_Mar012021.plug-n-play/ctat_genome_lib_build_dir
+export CTAT_LIB=/<path-to-ref>/GRCh38_gencode_v44_CTAT_lib_Oct292023.plug-n-play.tar.gz/ctat_genome_lib_build_dir
 ls $CTAT_LIB/ref_genome.fa.star.idx/SA    # should exist
 ```
 
 ### 4. Build the fsf tables (once per library)
 
-STAR-Fusion reads some of the library's databases through Perl modules. `fsf` reads them from tables it builds once. This takes about half a minute (the tables are built in parallel) and writes 3 GB:
+The original STAR-Fusion reads some of the library's databases through Perl modules. `fsf` reads them from tables it builds once. This takes about half a minute (the tables are built in parallel) and writes 3 GB:
 
 ```bash
-mkdir -p /data/ref/fsf_prep
+mkdir -p $CTAT_LIB/fsf_prep
+# without container
+fsf prep-lib --genome-lib-dir $CTAT_LIB --out-dir $CTAT_LIB/fsf_prep
+# using docker container
 docker run --rm -u $(id -u):$(id -g) \
-    -v $CTAT_LIB:/ref:ro -v /data/ref/fsf_prep:/ref_prep \
+    -v $CTAT_LIB:/ref:ro -v $CTAT_LIB/fsf_prep:/ref_prep \
     fsf:latest fsf prep-lib --genome-lib-dir /ref --out-dir /ref_prep
 ```
 
@@ -171,6 +172,7 @@ docker run --rm -u $(id -u):$(id -g) \
   done in 6m 19s -> /data/StarFusionOut/star-fusion.fusion_predictions.abridged.coding_effect.tsv
     commands: cmds.txt   log: fsf.log
   ```
+
   Every command it ran (STAR, FusionInspector's steps) is in `cmds.txt` in the `-O` folder, with its time and exit status; everything else (STAR's messages, step details) is in `fsf.log`. When a step fails, `fsf` prints the error and the last lines of that step's output. `--sample-name` sets the name in the first line (default: from the R1 FASTQ's name).
 - **Read trimming** is not part of STAR-Fusion. If your pipeline trims reads (for example with fastp), do that first, as before.
 - **Starting from a STAR junction file.** If you already have STAR's `Chimeric.out.junction`, use `-J Chimeric.out.junction` and STAR is skipped. Add the FASTQs as well if you want the evidence reads or FusionInspector.
@@ -314,6 +316,7 @@ Two runs of multithreaded STAR write `Chimeric.out.junction` in different orders
 - A thread boundary falling inside a junction file's first column could make STAR-Fusion's mapping step read part of a line as a line of its own and drop a read's support, depending on `--CPU`. fsf assigns each line to one thread, so its output is the same at every thread count and equals the Perl's at `--CPU 1`.
 - Where the Perl picks between tied gene loci in hash order, fsf takes the first locus in GTF order.
 - The HTML report's embedded gzip data carry no timestamp, and its BAM slices keep the input BAM's header.
+- With `-J` and without `--fusion-inspector`, fsf doesn't need STAR. STAR-Fusion looks for STAR and checks its version in every run.
 
 ## For developers
 
