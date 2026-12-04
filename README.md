@@ -6,7 +6,7 @@
 
 `fsf` is a C++ rewrite of the popular [STAR-Fusion](https://github.com/STAR-Fusion/STAR-Fusion) v1.15.1 and FusionInspector software that is orders of magnitude faster for identification of gene fusions from short-read RNA-seq data aligned using the STAR aligner.
 
-How it works: [the fsf algorithm, step by step](https://roysomak4.github.io/fsf/algorithm.html), an illustrated walk through each stage with links into the code.
+How it works: [the fsf algorithm, step by step](https://roysomak4.github.io/fsf/), an illustrated walk through each stage with links into the code.
 
 Contents: [Quick start](#quick-start) · [More about running fsf](#more-about-running-fsf) · [Other servers and installs](#other-servers-and-installs) · [The genome library](#the-genome-library) · [Reference](#reference) · [Performance and validation](#performance-and-validation) · [For developers](#for-developers) · [Licence](#licence)
 
