@@ -446,6 +446,15 @@ Requirements: GCC 13 or newer and CMake 3.25 or newer. Everything else is vendor
 | `.github/workflows/` | `ci.yml` (build and test every preset), `release.yml` and `release-latest.yml` (binaries, images and the draft release for a `v*` tag) |
 | `third_party/` | Vendored code, each with its licence: `ankerl::unordered_dense` 4.4.0 (MIT), zlib 1.3.1 (zlib), htslib 1.21 (MIT/BSD), igv-reports 1.8.0's fusion report template (MIT), FusionInspector 2.10.0's `tracks.json` (BSD-3) |
 
+## AI tooling usage
+
+[Claude Code](https://claude.com/product/claude-code) was used for the following items in this repository
+
+1. Security vulnerability scans
+2. Code sanitization checks
+3. Automated tests using Github actions
+4. Help files and documentation generation
+
 ## Licence
 
 `fsf` is released under the BSD 3-Clause licence: see [LICENSE](LICENSE).
